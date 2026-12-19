@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NDA watermark</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="taskpane.css">
+</head>
+<body>
+  <main>
+    <h1>Shared under NDA?</h1>
+    <p class="lead">Will this presentation be shared with a customer or partner under an NDA?</p>
+
+    <div class="preview" aria-hidden="true"><span>SHARED UNDER NDA</span></div>
+
+    <section id="choose">
+      <button id="btn-add" class="primary">Yes, add the watermark</button>
+      <button id="btn-skip">No, no watermark</button>
+      <p class="hint">The watermark is optional. You can add or remove it later from <b>Home &gt; NDA watermark</b>.</p>
+    </section>
+
+    <section id="has-watermark" hidden>
+      <p class="ok">This presentation has the <b>SHARED UNDER NDA</b> watermark on every slide.</p>
+      <button id="btn-remove">Remove the watermark</button>
+    </section>
+
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <details id="admin">
+      <summary>Template set-up (IT only)</summary>
+      <p>Open a company template (.potx), then use these buttons and save the template. Presentations made from a set-up template show this pop-up when they are opened.</p>
+      <button id="btn-auto-on">Show this pop-up automatically for this file</button>
+      <button id="btn-auto-off">Stop showing it automatically</button>
+      <p id="auto-state" class="hint"></p>
+    </details>
+  </main>
+  <script src="taskpane.js"></script>
+</body>
+</html>
