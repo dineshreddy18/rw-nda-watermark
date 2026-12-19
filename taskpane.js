@@ -109,36 +109,44 @@ async function refresh() {
   showAutoState();
 }
 
-// Every place a watermark can live: slide layouts (so new slides get it) and individual slides (fallback).
-async function loadContainers(context) {
-  const slides = context.presentation.slides;
-  slides.load("items");
+// Watermarks live on slide layouts (so new slides get them) or, as a fallback, on each slide.
+// Each kind is handled in its own PowerPoint.run so a refusal on layouts never blocks slides.
+async function getContainers(context, kind) {
+  if (kind === "slides") {
+    const slides = context.presentation.slides;
+    slides.load("items");
+    await context.sync();
+    return slides.items;
+  }
   const masters = context.presentation.slideMasters;
   masters.load("items");
   await context.sync();
-  const layouts = [];
-  masters.items.forEach((m) => { m.layouts.load("items"); });
+  masters.items.forEach((m) => m.layouts.load("items"));
   await context.sync();
+  const layouts = [];
   masters.items.forEach((m) => layouts.push(...m.layouts.items));
-  return { layouts, slides: slides.items };
+  return layouts;
 }
 
-async function forEachWatermark(context, containers, fn) {
-  const all = [...containers.layouts, ...containers.slides];
-  all.forEach((c) => c.shapes.load("items/name"));
+async function findWatermarks(context, kind) {
+  const containers = await getContainers(context, kind);
+  const shapeLists = containers.map((c) => { const sh = c.shapes; sh.load("items/name"); return sh; });
   await context.sync();
-  let n = 0;
-  all.forEach((c) => c.shapes.items.forEach((sh) => {
-    if (sh.name === WM_NAME) { n++; if (fn) fn(sh); }
-  }));
-  return n;
+  const found = [];
+  shapeLists.forEach((list) => list.items.forEach((sh) => { if (sh.name === WM_NAME) found.push(sh); }));
+  return { containers, found };
+}
+
+async function countOn(kind) {
+  try {
+    return await PowerPoint.run(async (context) => (await findWatermarks(context, kind)).found.length);
+  } catch (e) {
+    return 0;
+  }
 }
 
 async function countWatermarks() {
-  return PowerPoint.run(async (context) => {
-    const containers = await loadContainers(context);
-    return forEachWatermark(context, containers, null);
-  });
+  return (await countOn("layouts")) + (await countOn("slides"));
 }
 
 async function slideSize(context) {
@@ -180,26 +188,43 @@ function addTo(shapes, size) {
 }
 
 async function addWatermark() {
-  await PowerPoint.run(async (context) => {
-    const containers = await loadContainers(context);
-    if (await forEachWatermark(context, containers, null) > 0) return; // already there
-    const size = await slideSize(context);
-    try {
-      // Preferred: on every slide layout, behind the content, so new slides get it too.
-      containers.layouts.forEach((layout) => addTo(layout.shapes, size));
+  if (await countWatermarks() > 0) return; // already there
+  let layoutError = null;
+  try {
+    await PowerPoint.run(async (context) => {
+      const layouts = await getContainers(context, "layouts");
+      const size = await slideSize(context);
+      layouts.forEach((layout) => addTo(layout.shapes, size));
       await context.sync();
-    } catch (e) {
-      // Some PowerPoint versions don't allow shapes on layouts: put it on each slide instead.
-      containers.slides.forEach((slide) => addTo(slide.shapes, size));
+    });
+    if (await countOn("layouts") > 0) return;
+  } catch (e) {
+    layoutError = e;
+  }
+  // Fallback: put it on every existing slide.
+  try {
+    await PowerPoint.run(async (context) => {
+      const slides = await getContainers(context, "slides");
+      const size = await slideSize(context);
+      slides.forEach((slide) => addTo(slide.shapes, size));
       await context.sync();
-    }
-  });
+    });
+  } catch (e) {
+    throw new Error("could not add the watermark (" + (e.message || e) + (layoutError ? "; layouts: " + (layoutError.message || layoutError) : "") + ")");
+  }
+}
+
+async function removeOn(kind) {
+  try {
+    await PowerPoint.run(async (context) => {
+      const { found } = await findWatermarks(context, kind);
+      found.forEach((sh) => sh.delete());
+      await context.sync();
+    });
+  } catch (e) { /* nothing to remove there */ }
 }
 
 async function removeWatermark() {
-  await PowerPoint.run(async (context) => {
-    const containers = await loadContainers(context);
-    await forEachWatermark(context, containers, (sh) => sh.delete());
-    await context.sync();
-  });
+  await removeOn("layouts");
+  await removeOn("slides");
 }
