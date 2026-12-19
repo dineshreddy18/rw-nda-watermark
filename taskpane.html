@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NDA watermark</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=2">
+  <link rel="stylesheet" href="taskpane.css?v=3">
 </head>
 <body>
   <main>
@@ -21,7 +21,8 @@
     </section>
 
     <section id="has-watermark" hidden>
-      <p class="ok">This presentation has the <b>SHARED UNDER NDA</b> watermark on every slide.</p>
+      <p class="ok">This presentation has the <b>SHARED UNDER NDA</b> watermark. Added slides since? Click below to cover them too.</p>
+      <button id="btn-update">Add it to new slides</button>
       <button id="btn-remove">Remove the watermark</button>
     </section>
 
@@ -35,6 +36,6 @@
       <p id="auto-state" class="hint"></p>
     </details>
   </main>
-  <script src="taskpane.js?v=2"></script>
+  <script src="taskpane.js?v=3"></script>
 </body>
 </html>

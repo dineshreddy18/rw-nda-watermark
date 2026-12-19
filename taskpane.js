@@ -19,6 +19,7 @@ Office.onReady((info) => {
   $("btn-add").onclick = () => run(addWatermark, "Watermark added to every slide.", "added");
   $("btn-skip").onclick = () => decide("declined", "OK, no watermark. You can add it later from Home > NDA watermark.");
   $("btn-remove").onclick = () => run(removeWatermark, "Watermark removed.", "declined");
+  $("btn-update").onclick = () => run(addWatermark, "Watermark added to the new slides.", "added");
   $("btn-auto-on").onclick = () => setAutoShow(true);
   $("btn-auto-off").onclick = () => setAutoShow(false);
   refresh();
@@ -109,44 +110,24 @@ async function refresh() {
   showAutoState();
 }
 
-// Watermarks live on slide layouts (so new slides get them) or, as a fallback, on each slide.
-// Each kind is handled in its own PowerPoint.run so a refusal on layouts never blocks slides.
-async function getContainers(context, kind) {
-  if (kind === "slides") {
-    const slides = context.presentation.slides;
-    slides.load("items");
-    await context.sync();
-    return slides.items;
-  }
-  const masters = context.presentation.slideMasters;
-  masters.load("items");
+// The watermark is a text box on each slide (fully supported in PowerPoint on Windows, Mac and the web).
+async function scanSlides(context) {
+  const slides = context.presentation.slides;
+  slides.load("items");
   await context.sync();
-  masters.items.forEach((m) => m.layouts.load("items"));
-  await context.sync();
-  const layouts = [];
-  masters.items.forEach((m) => layouts.push(...m.layouts.items));
-  return layouts;
-}
-
-async function findWatermarks(context, kind) {
-  const containers = await getContainers(context, kind);
-  const shapeLists = containers.map((c) => { const sh = c.shapes; sh.load("items/name"); return sh; });
+  const lists = slides.items.map((sl) => { const sh = sl.shapes; sh.load("items/name"); return sh; });
   await context.sync();
   const found = [];
-  shapeLists.forEach((list) => list.items.forEach((sh) => { if (sh.name === WM_NAME) found.push(sh); }));
-  return { containers, found };
-}
-
-async function countOn(kind) {
-  try {
-    return await PowerPoint.run(async (context) => (await findWatermarks(context, kind)).found.length);
-  } catch (e) {
-    return 0;
-  }
+  const missing = [];
+  slides.items.forEach((sl, i) => {
+    const mine = lists[i].items.filter((sh) => sh.name === WM_NAME);
+    if (mine.length) found.push(...mine); else missing.push(sl);
+  });
+  return { found, missing, total: slides.items.length };
 }
 
 async function countWatermarks() {
-  return (await countOn("layouts")) + (await countOn("slides"));
+  return PowerPoint.run(async (context) => (await scanSlides(context)).found.length);
 }
 
 async function slideSize(context) {
@@ -187,44 +168,21 @@ function addTo(shapes, size) {
   return box;
 }
 
+// Adds the watermark to every slide that doesn't have it yet (so it also covers slides added later).
 async function addWatermark() {
-  if (await countWatermarks() > 0) return; // already there
-  let layoutError = null;
-  try {
-    await PowerPoint.run(async (context) => {
-      const layouts = await getContainers(context, "layouts");
-      const size = await slideSize(context);
-      layouts.forEach((layout) => addTo(layout.shapes, size));
-      await context.sync();
-    });
-    if (await countOn("layouts") > 0) return;
-  } catch (e) {
-    layoutError = e;
-  }
-  // Fallback: put it on every existing slide.
-  try {
-    await PowerPoint.run(async (context) => {
-      const slides = await getContainers(context, "slides");
-      const size = await slideSize(context);
-      slides.forEach((slide) => addTo(slide.shapes, size));
-      await context.sync();
-    });
-  } catch (e) {
-    throw new Error("could not add the watermark (" + (e.message || e) + (layoutError ? "; layouts: " + (layoutError.message || layoutError) : "") + ")");
-  }
-}
-
-async function removeOn(kind) {
-  try {
-    await PowerPoint.run(async (context) => {
-      const { found } = await findWatermarks(context, kind);
-      found.forEach((sh) => sh.delete());
-      await context.sync();
-    });
-  } catch (e) { /* nothing to remove there */ }
+  await PowerPoint.run(async (context) => {
+    const { missing } = await scanSlides(context);
+    if (!missing.length) return;
+    const size = await slideSize(context);
+    missing.forEach((slide) => addTo(slide.shapes, size));
+    await context.sync();
+  });
 }
 
 async function removeWatermark() {
-  await removeOn("layouts");
-  await removeOn("slides");
+  await PowerPoint.run(async (context) => {
+    const { found } = await scanSlides(context);
+    found.forEach((sh) => sh.delete());
+    await context.sync();
+  });
 }
