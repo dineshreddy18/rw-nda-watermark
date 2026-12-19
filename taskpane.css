@@ -2,8 +2,8 @@ body { margin: 0; font-family: "Segoe UI", -apple-system, Helvetica, Arial, sans
 main { padding: 16px; }
 h1 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
 .lead { margin: 0 0 14px; color: #424242; line-height: 1.45; }
-.preview { position: relative; height: 96px; border: 1px solid #d1d1d1; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; background: #fafafa; }
-.preview span { transform: rotate(-30deg); color: #bfbfbf; font-weight: 700; font-size: 18px; letter-spacing: 1px; white-space: nowrap; }
+.preview { position: relative; height: 110px; border: 1px solid #d1d1d1; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; background: #fafafa; }
+.preview span { display: block; line-height: 1; transform: rotate(-20deg); color: #bfbfbf; font-weight: 700; font-size: 18px; letter-spacing: 1px; white-space: nowrap; }
 button { display: block; width: 100%; padding: 9px 12px; margin: 0 0 8px; border: 1px solid #c7c7c7; border-radius: 4px; background: #fff; color: #242424; font: inherit; cursor: pointer; text-align: center; }
 button:hover { background: #f3f3f3; }
 button.primary { background: #0f6cbd; border-color: #0f6cbd; color: #fff; }
